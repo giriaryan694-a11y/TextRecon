@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TextRecon</title>
+
+<!-- Modern Font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<!-- Cloudflare Tesseract CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white;
+    text-align: center;
+}
+
+.header {
+    padding: 20px;
+    font-size: 2rem;
+    font-weight: 600;
+    background: rgba(0,0,0,0.3);
+    backdrop-filter: blur(10px);
+}
+
+.container {
+    margin: 30px auto;
+    max-width: 600px;
+    background: rgba(255,255,255,0.05);
+    padding: 30px;
+    border-radius: 15px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 0 20px rgba(0,0,0,0.4);
+}
+
+.upload-box {
+    border: 2px dashed #00eaff;
+    padding: 40px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.upload-box:hover {
+    background: rgba(0,255,255,0.1);
+}
+
+button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #00eaff;
+    color: black;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+textarea {
+    width: 100%;
+    height: 200px;
+    margin-top: 20px;
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    resize: none;
+}
+
+.footer {
+    margin-top: 20px;
+    font-size: 0.9rem;
+    opacity: 0.7;
+}
+
+video, img {
+    max-width: 100%;
+    margin-top: 20px;
+    border-radius: 10px;
+}
+
+</style>
+</head>
+<body>
+
+<div class="header">TextRecon</div>
+
+<div class="container">
+    <label class="upload-box">
+        Upload Image or Video
+        <input type="file" id="fileInput" accept="image/*,video/*" hidden>
+    </label>
+
+    <img id="previewImage" style="display:none;">
+    <video id="previewVideo" controls style="display:none;"></video>
+
+    <button onclick="startProcessing()">Extract Text</button>
+
+    <textarea id="output" placeholder="Extracted text will appear here..."></textarea>
+</div>
+
+<div class="footer">Made By Aryan Giri</div>
+
+<script>
+let file;
+
+const input = document.getElementById('fileInput');
+const previewImage = document.getElementById('previewImage');
+const previewVideo = document.getElementById('previewVideo');
+
+input.addEventListener('change', (e) => {
+    file = e.target.files[0];
+
+    previewImage.style.display = 'none';
+    previewVideo.style.display = 'none';
+
+    if (!file) return;
+
+    const url = URL.createObjectURL(file);
+
+    if (file.type.startsWith('image')) {
+        previewImage.src = url;
+        previewImage.style.display = 'block';
+    }
+    else if (file.type.startsWith('video')) {
+        previewVideo.src = url;
+        previewVideo.style.display = 'block';
+    }
+});
+
+async function startProcessing() {
+    if (!file) return;
+
+    document.getElementById('output').value = 'Processing...';
+
+    if (file.type.startsWith('image')) {
+        extractFromImage(file);
+    } else {
+        extractFromVideo();
+    }
+}
+
+async function extractFromImage(imgFile) {
+    const result = await Tesseract.recognize(
+        imgFile,
+        'eng'
+    );
+
+    document.getElementById('output').value = result.data.text;
+}
+
+async function extractFromVideo() {
+    const video = previewVideo;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    await video.play();
+
+    let collectedText = '';
+
+    const duration = video.duration;
+    const samples = 5;
+
+    for (let i = 0; i < samples; i++) {
+        video.currentTime = (duration / samples) * i;
+        await new Promise(r => video.onseeked = r);
+
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+
+        const dataUrl = canvas.toDataURL('image/png');
+
+        const result = await Tesseract.recognize(dataUrl, 'eng');
+        collectedText += result.data.text + '\n';
+    }
+
+    document.getElementById('output').value = collectedText;
+}
+</script>
+
+</body>
+</html>
